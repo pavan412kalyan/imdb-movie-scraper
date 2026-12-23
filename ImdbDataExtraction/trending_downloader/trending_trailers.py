@@ -84,6 +84,23 @@ def extract_trailer_data(data):
     
     return trailers
 
+def fetch_ranked_trailers(limit):
+    """IMDb limits titles, so expand the ranked list once if trailers are missing."""
+    if limit <= 0:
+        return []
+    data = get_trending_trailers(limit)
+    if not data:
+        return None
+    trailers = extract_trailer_data(data)
+    if len(trailers) < limit and not data.get("errors"):
+        expanded = get_trending_trailers(max(10, limit * 2))
+        if expanded:
+            candidates = extract_trailer_data(expanded)
+            if len(candidates) > len(trailers):
+                trailers = candidates
+    return trailers[:limit]
+
+
 def main():
     parser = argparse.ArgumentParser(description="Get trending movie trailers from IMDb")
     parser.add_argument("--limit", type=int, default=50, help="Number of trailers to fetch (default: 50)")
@@ -93,11 +110,9 @@ def main():
     
     print(f"🎬 Fetching {args.limit} trending trailers...")
     
-    data = get_trending_trailers(args.limit)
-    
-    if data:
-        trailers = extract_trailer_data(data)
-        
+    trailers = fetch_ranked_trailers(args.limit)
+
+    if trailers is not None:
         print(f"✅ Found {len(trailers)} trailers")
         
         if args.output:
